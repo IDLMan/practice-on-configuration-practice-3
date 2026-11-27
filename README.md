@@ -47,3 +47,22 @@ starting at bit 5, **little-endian**. Official control bytes:
 
 Run the same `assemble` command again. It now writes a `.bin` file, reports
 the instruction count and displays the expected bytes with `--test`.
+
+## Stage 3: interpreter, stack and shared memory
+
+The emulator loads machine bytes at memory addresses starting at zero. There
+is **one** array of 4096 numeric cells for both instructions and data, as
+required by this variant. The VM fetches instructions from the same array
+that the memory commands use. Keep ordinary data in the example's address
+range at 512 or above to avoid unintentionally overwriting instructions.
+
+Example: copy a four-element array using VM instructions:
+
+```powershell
+python -m src.main assemble --source examples/copy_array.txt --output output/copy.bin
+python -m src.main run --binary output/copy.bin --dump output/copy.json --start 612 --end 616
+```
+
+The dump is UTF-8 **JSON**, with a half-open address interval `[start, end)`.
+The copied target cells are `7, 11, 19, 23`. The interpreter handles push,
+read and write at this stage, and explicitly rejects division until stage 4.

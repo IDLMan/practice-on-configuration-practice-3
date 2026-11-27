@@ -1,0 +1,30 @@
+# Initialize a vector in shared data memory.
+stack += 512
+stack += 7
+memory[pop() + 0] = pop()
+stack += 513
+stack += 11
+memory[pop() + 0] = pop()
+stack += 514
+stack += 19
+memory[pop() + 0] = pop()
+stack += 515
+stack += 23
+memory[pop() + 0] = pop()
+# Copy the complete array to addresses 612..615.
+stack += 612
+stack += 512
+stack += memory[pop() + 0]
+memory[pop() + 0] = pop()
+stack += 613
+stack += 513
+stack += memory[pop() + 0]
+memory[pop() + 0] = pop()
+stack += 614
+stack += 514
+stack += memory[pop() + 0]
+memory[pop() + 0] = pop()
+stack += 615
+stack += 515
+stack += memory[pop() + 0]
+memory[pop() + 0] = pop()

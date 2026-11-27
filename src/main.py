@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .assembler import AssemblyError, assemble_file
 from .encoding import encode_program
+from .machine import Machine, MachineError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -17,6 +18,11 @@ def build_parser() -> argparse.ArgumentParser:
     assembler.add_argument("--source", type=Path, required=True)
     assembler.add_argument("--output", type=Path, required=True)
     assembler.add_argument("--test", action="store_true")
+    runner = commands.add_parser("run", help="execute assembled bytecode")
+    runner.add_argument("--binary", type=Path, required=True)
+    runner.add_argument("--dump", type=Path, required=True)
+    runner.add_argument("--start", type=int, required=True)
+    runner.add_argument("--end", type=int, required=True)
     return parser
 
 
@@ -36,13 +42,25 @@ def run_assemble(args: argparse.Namespace) -> None:
             print(f"{item.operation}: {values}")
 
 
+def run_machine(args: argparse.Namespace) -> None:
+    """Execute a bytecode file and save a requested JSON memory interval."""
+    machine = Machine(args.binary.read_bytes())
+    machine.run()
+    machine.save_dump(args.dump, args.start, args.end)
+    print(f"Executed instructions: {machine.instruction_count}")
+    print(f"JSON memory dump: {args.dump}")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Handle errors without exposing Python tracebacks to CLI users."""
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        run_assemble(args)
-    except (AssemblyError, OSError, UnicodeError) as error:
+        if args.command == "assemble":
+            run_assemble(args)
+        else:
+            run_machine(args)
+    except (AssemblyError, MachineError, OSError, UnicodeError) as error:
         parser.exit(1, f"Error: {error}\n")
     return 0
 
