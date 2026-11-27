@@ -1,83 +1,166 @@
-# Configuration Management — Practice 3, Variant 21
+# Практическая работа № 3 — ассемблер и интерпретатор УВМ
 
-Educational stack-based VM assembler and interpreter written in Python 3.
+**Вариант 21. Дисциплина «Конфигурационное управление».**
 
-## Stage 1: algebraic assembly language
+Программа состоит из двух частей. Ассемблер переводит текстовые команды в
+машинный код, а интерпретатор выполняет полученный бинарный файл на учебной
+стековой виртуальной машине (УВМ).
 
-The human-readable language uses algebraic statements, **not** traditional
-mnemonics. Operands are non-negative decimal integers. The operations are:
+В машине четыре команды: загрузка константы, чтение из памяти, запись в память
+и деление. Для проверки есть отдельные программы: копирование массива,
+простое деление и обработка трёх векторов по восемь элементов.
 
-| Statement | Instruction | A | B range | Bytes |
-| --- | --- | ---: | ---: | ---: |
-| `stack += 180` | push constant | 17 | 0..4194303 | 4 |
-| `stack += memory[pop() + 286]` | read | 24 | 0..2047 | 2 |
-| `memory[pop() + 731] = pop()` | write | 16 | 0..2047 | 2 |
-| `stack += memory[98] / pop()` | divide | 0 | 0..33554431 | 4 |
+## Запуск
 
-The `pop()` expressions represent **VM** stack operations. `write` takes the
-value from the top of the stack and then the base address immediately below it;
-the actual pop order is thus **value first, address second**. `read` consumes
-one base address and pushes the memory value. `divide` divides `memory[B]` by
-the number popped from the stack and pushes its result. There is no negative
-literal in the instruction format. `#` starts a source comment.
+Нужен **Python 3.10 или новее**. Дополнительные библиотеки устанавливать
+не требуется. Все команды ниже выполняются из корня проекта в терминале VS Code
+или PowerShell.
 
-## Running
+Собрать исходный файл в бинарный:
 
-From the project directory (PowerShell or VS Code terminal):
+```powershell
+python -m src.main assemble --source examples/division.txt --output output/div.bin
+```
+
+Запустить собранную программу и сохранить значения памяти в JSON:
+
+```powershell
+python -m src.main run --binary output/div.bin --dump output/div.json --start 700 --end 702
+```
+
+В Windows вместо `python -m src.main` можно использовать `run.bat`.
+В Linux и macOS предусмотрен `run.sh`.
+
+## Язык ассемблера
+
+В исходных `.txt`-файлах команды записаны в алгебраической форме. Каждая
+команда занимает отдельную строку. Числовые аргументы — неотрицательные целые
+числа в десятичной записи. Комментарии начинаются с `#`.
+
+| Запись | Что делает команда | Код A | Размер |
+| --- | --- | ---: | ---: |
+| `stack += 180` | Положить 180 на стек | 17 | 4 байта |
+| `stack += memory[pop() + 286]` | Прочитать значение из памяти | 24 | 2 байта |
+| `memory[pop() + 731] = pop()` | Записать значение в память | 16 | 2 байта |
+| `stack += memory[98] / pop()` | Разделить и положить результат на стек | 0 | 4 байта |
+
+У каждой команды есть поля **A** (код операции) и **B** (константа, смещение
+или адрес). В машинном коде A занимает биты 0–4, B начинается с бита 5.
+Команды кодируются в порядке байтов *little-endian*.
+
+При чтении из памяти со стека снимается базовый адрес. К нему прибавляется
+смещение B, после чего найденное значение кладётся на стек.
+При записи **сначала снимается значение, затем базовый адрес**. Значение
+записывается по адресу `базовый_адрес + B`.
+
+Деление работает иначе: числитель берётся из `memory[B]`, знаменатель снимается
+со стека. Результат помещается обратно на стек.
+
+### Проверка кодирования по заданию
+
+Файл `examples/specification.txt` содержит четыре команды из таблицы варианта.
+Проверить их машинное представление можно так:
 
 ```powershell
 python -m src.main assemble --source examples/specification.txt --output output/spec.bin --test
-python -m unittest discover -s tests -v
 ```
 
-The first stage parses the program and prints the intermediate A/B fields.
-The output path is accepted but the binary file is not written until stage 2.
-
-Each next stage extends the current project; use a separate Git commit for
-each completed stage. Files in `output/` are generated and ignored by Git.
-
-## Stage 2: binary encoding
-
-`encode_program` joins variable-width commands, packing A in bits 0..4 and B
-starting at bit 5, **little-endian**. Official control bytes:
+Ожидаемые байты по порядку:
 
 ```text
 91 16 00 00  D8 23  70 5B  40 0C 00 00
 ```
 
-Run the same `assemble` command again. It now writes a `.bin` file, reports
-the instruction count and displays the expected bytes with `--test`.
+Всего 4 команды, размер файла — 12 байт. Ключ `--test` показывает байты
+каждой команды. `specification.txt` предназначен именно для проверки
+ассемблера, а не для запуска на УВМ.
 
-## Stage 3: interpreter, stack and shared memory
+## Как устроен интерпретатор
 
-The emulator loads machine bytes at memory addresses starting at zero. There
-is **one** array of 4096 numeric cells for both instructions and data, as
-required by this variant. The VM fetches instructions from the same array
-that the memory commands use. Keep ordinary data in the example's address
-range at 512 or above to avoid unintentionally overwriting instructions.
+Для кода и данных используется **один массив из 4096 ячеек**. Бинарная
+программа загружается с адреса 0. Стек хранится отдельно. Интерпретатор
+последовательно считывает команду, декодирует её поля и выполняет действие.
 
-Example: copy a four-element array using VM instructions:
+Поэтому в примерах данные размещены начиная с адреса 512: так они не
+перекрывают машинный код. Для дампа памяти используется полуоткрытый диапазон
+`[start, end)`: адрес `start` включён, `end` — нет.
+
+### Копирование массива
 
 ```powershell
 python -m src.main assemble --source examples/copy_array.txt --output output/copy.bin
 python -m src.main run --binary output/copy.bin --dump output/copy.json --start 612 --end 616
 ```
 
-The dump is UTF-8 **JSON**, with a half-open address interval `[start, end)`.
-The copied target cells are `7, 11, 19, 23`. The interpreter handles push,
-read and write at this stage, and explicitly rejects division until stage 4.
+Открой `output/copy.json`. В ячейках 612–615 должны быть значения
+`7`, `11`, `19`, `23`. Исходные элементы находились по адресам 512–515.
 
-## Stage 4: arithmetic unit / division
-
-Instruction `stack += memory[B] / pop()` reads its first operand from
-`memory[B]` and uses the popped stack element as its second operand. The
-emulator performs **real division**, retaining non-integer floating-point
-results, and rejects division by zero. The specification does not prescribe
-integer rounding, so real division is used and documented here.
+### Проверка деления
 
 ```powershell
 python -m src.main assemble --source examples/division.txt --output output/div.bin
 python -m src.main run --binary output/div.bin --dump output/div.json --start 700 --end 702
 ```
 
-The result at memory[701] is `4.0`; memory[700] stays `932`.
+Программа записывает 932 по адресу 700, делит его на 233 и сохраняет
+результат `4.0` по адресу 701. Исходная ячейка не изменяется.
+
+## Задача с вектором
+
+По условию нужно разделить каждый элемент вектора длины 8 на **233** и
+записать результат в те же ячейки памяти. В примерах используются адреса
+512–519.
+
+Основной пример:
+
+```powershell
+python -m src.main assemble --source examples/vector_multiples.txt --output output/vector.bin
+python -m src.main run --binary output/vector.bin --dump output/vector.json --start 512 --end 520
+```
+
+Исходный вектор: `466, 699, 932, 1165, 1398, 1631, 1864, 2097`.
+После выполнения: `2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0`.
+
+Также есть два других примера:
+
+- `vector_with_zero.txt` — вектор с нулевым элементом;
+- `vector_fractions.txt` — значения, дающие дробный результат.
+
+Для всех трёх примеров рядом лежат файлы `*_expected.json` с исходными
+числами и ожидаемыми результатами. На Windows можно запустить `demo.bat`:
+он соберёт и выполнит все три программы, а дампы появятся в `output/`.
+
+## Проверка и структура проекта
+
+Запуск всех автоматических тестов:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Основные файлы проекта:
+
+- `src/assembler.py` — разбор команд и промежуточное представление;
+- `src/instructions.py` — коды операций, размеры полей и команды;
+- `src/encoding.py` — перевод команд в байты и обратное декодирование;
+- `src/machine.py` — стек, память и выполнение инструкций;
+- `src/main.py` — аргументы командной строки;
+- `examples/` — программы для проверки;
+- `tests/` — автоматические тесты;
+- `DEMONSTRATION.md` — команды для показа работы на защите.
+
+Разработка разбита на пять этапов: парсер, двоичный код, интерпретатор,
+деление и задача с вектором. Каждый этап фиксируется отдельным коммитом Git.
+
+## Ограничения
+
+У языка нет меток, циклов и переходов — только четыре операции из варианта 21.
+Числовые литералы не бывают отрицательными. Ассемблер проверяет допустимый
+диапазон операндов, а интерпретатор сообщает об ошибках стека, адресации,
+некорректного кода и деления на ноль.
+
+В задании не указан способ округления при делении, поэтому реализовано
+обычное вещественное деление (`/`). Дробная часть результата сохраняется.
+
+Файлы `.bin` и дампы `.json`, созданные при запуске, хранятся в `output/`.
+Эта папка добавлена в `.gitignore` и не должна попадать в репозиторий.
