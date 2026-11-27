@@ -1,0 +1,37 @@
+# Configuration Management — Practice 3, Variant 21
+
+Educational stack-based VM assembler and interpreter written in Python 3.
+
+## Stage 1: algebraic assembly language
+
+The human-readable language uses algebraic statements, **not** traditional
+mnemonics. Operands are non-negative decimal integers. The operations are:
+
+| Statement | Instruction | A | B range | Bytes |
+| --- | --- | ---: | ---: | ---: |
+| `stack += 180` | push constant | 17 | 0..4194303 | 4 |
+| `stack += memory[pop() + 286]` | read | 24 | 0..2047 | 2 |
+| `memory[pop() + 731] = pop()` | write | 16 | 0..2047 | 2 |
+| `stack += memory[98] / pop()` | divide | 0 | 0..33554431 | 4 |
+
+The `pop()` expressions represent **VM** stack operations. `write` takes the
+value from the top of the stack and then the base address immediately below it;
+the actual pop order is thus **value first, address second**. `read` consumes
+one base address and pushes the memory value. `divide` divides `memory[B]` by
+the number popped from the stack and pushes its result. There is no negative
+literal in the instruction format. `#` starts a source comment.
+
+## Running
+
+From the project directory (PowerShell or VS Code terminal):
+
+```powershell
+python -m src.main assemble --source examples/specification.txt --output output/spec.bin --test
+python -m unittest discover -s tests -v
+```
+
+The first stage parses the program and prints the intermediate A/B fields.
+The output path is accepted but the binary file is not written until stage 2.
+
+Each next stage extends the current project; use a separate Git commit for
+each completed stage. Files in `output/` are generated and ignored by Git.

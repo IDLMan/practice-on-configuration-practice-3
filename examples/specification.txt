@@ -1,0 +1,5 @@
+# Exactly the four A/B pairs given in variant 21, pages 88-89.
+stack += 180
+stack += memory[pop() + 286]
+memory[pop() + 731] = pop()
+stack += memory[98] / pop()
