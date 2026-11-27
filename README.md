@@ -35,3 +35,15 @@ The output path is accepted but the binary file is not written until stage 2.
 
 Each next stage extends the current project; use a separate Git commit for
 each completed stage. Files in `output/` are generated and ignored by Git.
+
+## Stage 2: binary encoding
+
+`encode_program` joins variable-width commands, packing A in bits 0..4 and B
+starting at bit 5, **little-endian**. Official control bytes:
+
+```text
+91 16 00 00  D8 23  70 5B  40 0C 00 00
+```
+
+Run the same `assemble` command again. It now writes a `.bin` file, reports
+the instruction count and displays the expected bytes with `--test`.

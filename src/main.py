@@ -3,7 +3,8 @@
 import argparse
 from pathlib import Path
 
-from .assembler import AssemblyError, assemble_file, show_intermediate
+from .assembler import AssemblyError, assemble_file
+from .encoding import encode_program
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -20,12 +21,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run_assemble(args: argparse.Namespace) -> None:
-    """Show parsed instructions in the initial prototype."""
+    """Write bytecode and optionally print every encoded instruction."""
     instructions = assemble_file(args.source)
-    print(f"Parsed instructions: {len(instructions)}")
-    print(f"Requested output: {args.output}")
+    code = encode_program(instructions)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(code)
+    print(f"Assembled instructions: {len(instructions)}")
+    print(f"Binary size: {len(code)} bytes")
+    print(f"Saved: {args.output}")
     if args.test:
-        print(show_intermediate(instructions))
+        for item in instructions:
+            encoded = encode_program([item])
+            values = ", ".join(f"0x{byte:02X}" for byte in encoded)
+            print(f"{item.operation}: {values}")
 
 
 def main(argv: list[str] | None = None) -> int:

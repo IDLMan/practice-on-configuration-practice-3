@@ -1,4 +1,4 @@
-"""Exercise the stage-one CLI and its errors."""
+"""Exercise the assembly CLI and its errors."""
 
 import io
 import tempfile
@@ -13,7 +13,7 @@ class CliTests(unittest.TestCase):
     """Check CLI options and failure messages."""
 
     def test_intermediate_cli(self) -> None:
-        """Print IR when the test flag is provided."""
+        """Write the reference instruction and display its bytes."""
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "program.txt"
             target = Path(directory) / "program.bin"
@@ -25,8 +25,8 @@ class CliTests(unittest.TestCase):
                     "--output", str(target), "--test",
                 ])
             self.assertEqual(result, 0)
-            self.assertIn("A=17, B=180", capture.getvalue())
-            self.assertFalse(target.exists())
+            self.assertIn("0x91", capture.getvalue())
+            self.assertEqual(target.read_bytes(), bytes([0x91, 0x16, 0, 0]))
 
     def test_missing_source(self) -> None:
         """Provide an error status for nonexistent source files."""
