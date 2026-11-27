@@ -66,3 +66,18 @@ python -m src.main run --binary output/copy.bin --dump output/copy.json --start 
 The dump is UTF-8 **JSON**, with a half-open address interval `[start, end)`.
 The copied target cells are `7, 11, 19, 23`. The interpreter handles push,
 read and write at this stage, and explicitly rejects division until stage 4.
+
+## Stage 4: arithmetic unit / division
+
+Instruction `stack += memory[B] / pop()` reads its first operand from
+`memory[B]` and uses the popped stack element as its second operand. The
+emulator performs **real division**, retaining non-integer floating-point
+results, and rejects division by zero. The specification does not prescribe
+integer rounding, so real division is used and documented here.
+
+```powershell
+python -m src.main assemble --source examples/division.txt --output output/div.bin
+python -m src.main run --binary output/div.bin --dump output/div.json --start 700 --end 702
+```
+
+The result at memory[701] is `4.0`; memory[700] stays `932`.

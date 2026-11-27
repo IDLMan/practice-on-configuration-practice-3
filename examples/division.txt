@@ -1,0 +1,9 @@
+# Initialize memory[700] with 932.
+stack += 700
+stack += 932
+memory[pop() + 0] = pop()
+# Compute memory[700] / 233 and store the result in memory[701].
+stack += 701
+stack += 233
+stack += memory[700] / pop()
+memory[pop() + 0] = pop()

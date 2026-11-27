@@ -55,8 +55,16 @@ class Machine:
             value = self.pop()
             location = self.address(self.pop(), operand)
             self.memory[location] = value
+        elif instruction.operation == "divide":
+            denominator = self.pop()
+            if denominator == 0:
+                raise MachineError("Division by zero")
+            numerator = self.memory[self.address(operand)]
+            self.stack.append(numerator / denominator)
         else:
-            raise MachineError("Division is implemented in stage 4")
+            raise MachineError(
+                f"Unsupported operation: {instruction.operation}"
+            )
 
     def run(self) -> None:
         """Fetch, decode and execute program bytes from shared memory."""

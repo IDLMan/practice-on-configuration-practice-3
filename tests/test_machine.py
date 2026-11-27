@@ -63,11 +63,6 @@ class MachineTests(unittest.TestCase):
         with self.assertRaisesRegex(MachineError, "range"):
             machine_for("stack += 4095\nstack += memory[pop() + 1]")
 
-    def test_unimplemented_division(self) -> None:
-        """Keep the fourth operation for the following development stage."""
-        with self.assertRaisesRegex(MachineError, "stage 4"):
-            machine_for("stack += 2\nstack += memory[500] / pop()")
-
     def test_dump_json(self) -> None:
         """Save and parse a requested half-open JSON memory interval."""
         vm = machine_for("stack += 512\nstack += 42\nmemory[pop() + 0] = pop()")
